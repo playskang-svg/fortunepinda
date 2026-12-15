@@ -1,0 +1,17 @@
+name = "fortunepinda"
+main = "src/worker.js"
+compatibility_date = "2026-09-01"
+
+# 정적 파일은 Worker 를 거치지 않고 바로 나간다. 없는 경로만 Worker 가 받아 404 페이지를 돌려준다.
+[assets]
+directory = "public"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "404-page"
+
+[vars]
+SITE_NAME = "운세핀다"
+
+[[routes]]
+pattern = "fortune.pinda.kr"
+custom_domain = true
