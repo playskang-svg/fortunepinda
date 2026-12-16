@@ -1,6 +1,7 @@
 // 운세핀다(fortune.pinda.kr) 정적 허브 & 운세 종류별 하위 페이지 생성기
 import fs from 'node:fs';
 import path from 'node:path';
+import { lastmodStore } from './tools/lastmod.mjs';
 
 const ROOT = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const PUB = path.join(ROOT, 'public');
@@ -667,20 +668,25 @@ function buildSubpage(p) {
 }
 
 // 1) 홈 + 하위 페이지 6개 쓰기
-fs.writeFileSync(path.join(PUB, 'index.html'), buildHome());
+// lastmod·dateModified 는 내용이 실제로 바뀐 날, datePublished 는 처음 만든 날로 고정
+const LM = lastmodStore(path.join(ROOT, 'lastmod.json'), TODAY);
+const MOD = {};
+const put = (u, file, html) => { const r = LM.stamp(u, html, { pub: true }); MOD[u] = r.mod; fs.writeFileSync(file, r.html); };
+put('/', path.join(PUB, 'index.html'), buildHome());
 for (const p of SUBPAGES) {
   const dir = path.join(PUB, p.slug);
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'index.html'), buildSubpage(p));
+  put(`/${p.slug}/`, path.join(dir, 'index.html'), buildSubpage(p));
 }
+LM.save();
 
 // 2) sitemap.xml & robots.txt
 const urls = [['/', '1.0', 'weekly'], ...SUBPAGES.map(p => [`/${p.slug}/`, '0.8', 'weekly'])];
 fs.writeFileSync(path.join(PUB, 'sitemap.xml'),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, pr, cf]) => `  <url><loc>${ORIGIN}${u}</loc><lastmod>${TODAY}</lastmod><changefreq>${cf}</changefreq><priority>${pr}</priority></url>`).join('\n')}\n</urlset>\n`
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, pr, cf]) => `  <url><loc>${ORIGIN}${u}</loc><lastmod>${MOD[u]}</lastmod><changefreq>${cf}</changefreq><priority>${pr}</priority></url>`).join('\n')}\n</urlset>\n`
 );
 fs.writeFileSync(path.join(PUB, 'robots.txt'),
   `User-agent: *\nAllow: /\n\nUser-agent: Yeti\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`
 );
 
-console.log(`FortunePinda built: 1 home + ${SUBPAGES.length} subpages, sitemap=${urls.length} URLs, lastmod=${TODAY}`);
+console.log(`FortunePinda built: 1 home + ${SUBPAGES.length} subpages, sitemap=${urls.length} URLs`);
